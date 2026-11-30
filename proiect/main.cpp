@@ -45,14 +45,14 @@ GLint lightDirLoc;
 GLint lightColorLoc;
 
 
-// Pornim pe strada, in fata barului, cu privirea spre fatada (spre -z).
+
 // Blender (x, y, z)  ->  OpenGL (x, z, -y)
 gps::Camera myCamera(
 	glm::vec3(8.0f, 1.7f, 7.0f),
 	glm::vec3(8.0f, 1.7f, 0.0f),
 	glm::vec3(0.0f, 1.0f, 0.0f));
 
-float cameraSpeed = 1.0f; // metri pe secunda
+float cameraSpeed = 2.5f; // metri pe secunda
 float mouseSensitivity = 0.01f; // grade per pixel miscat
 float yaw = -90.0f;
 float pitch = 0.0f;
@@ -100,7 +100,7 @@ GLenum glCheckError_(const char *file, int line) {
 
 void windowResizeCallback(GLFWwindow* window, int width, int height) {
 	glfwGetFramebufferSize(window, &retina_width, &retina_height);
-	if (retina_width == 0 || retina_height == 0) return;   // fereastra minimizata
+	if (retina_width == 0 || retina_height == 0) return;
 
 	glViewport(0, 0, retina_width, retina_height);
 
@@ -166,6 +166,7 @@ void mouseCallback(GLFWwindow* window, double xpos, double ypos) {
 
 void processMovement() {
 	float step = cameraSpeed * deltaTime;
+	if (pressedKeys[GLFW_KEY_LEFT_SHIFT]) step *= 3.0f; // Shift = alergi
 
 	if (pressedKeys[GLFW_KEY_W]) myCamera.move(gps::MOVE_FORWARD, step);
 	if (pressedKeys[GLFW_KEY_S]) myCamera.move(gps::MOVE_BACKWARD, step);
@@ -300,8 +301,7 @@ void renderScene() {
 	sceneMatrix = glm::rotate(sceneMatrix, glm::radians(sceneAngleY), glm::vec3(0.0f, 1.0f, 0.0f));
 	sceneMatrix = glm::scale(sceneMatrix, glm::vec3(sceneScale));
 
-	
-	// cladirea e deja in metri (1 unitate Blender = 1 m), deci fara scalare suplimentara
+
 	drawObject(barModel, sceneMatrix, myCustomShader);
 }
 
