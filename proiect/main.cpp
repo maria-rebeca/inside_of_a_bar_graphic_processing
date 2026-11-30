@@ -45,9 +45,11 @@ GLint lightDirLoc;
 GLint lightColorLoc;
 
 
+// Pornim pe strada, in fata barului, cu privirea spre fatada (spre -z).
+// Blender (x, y, z)  ->  OpenGL (x, z, -y)
 gps::Camera myCamera(
-	glm::vec3(0.0f, 1.7f, 5.0f),
-	glm::vec3(0.0f, 1.7f, 0.0f),
+	glm::vec3(8.0f, 1.7f, 7.0f),
+	glm::vec3(8.0f, 1.7f, 0.0f),
 	glm::vec3(0.0f, 1.0f, 0.0f));
 
 float cameraSpeed = 1.0f; // metri pe secunda
@@ -71,7 +73,7 @@ float sceneScale = 1.0f;
 glm::vec3 sceneOffset(0.0f);
 
 
-gps::Model3D testModel;
+gps::Model3D barModel; // cladirea exportata din Blender
 gps::Shader myCustomShader;
 
 
@@ -241,7 +243,7 @@ void initOpenGLState() {
 }
 
 void initObjects() {
-	testModel.LoadModel("objects/nanosuit/nanosuit.obj", "objects/nanosuit/");
+	barModel.LoadModel("objects/bar/bar.obj", "objects/bar/");
 }
 
 void initShaders() {
@@ -299,8 +301,8 @@ void renderScene() {
 	sceneMatrix = glm::scale(sceneMatrix, glm::vec3(sceneScale));
 
 	
-	glm::mat4 testModelMatrix = sceneMatrix * glm::scale(glm::mat4(1.0f), glm::vec3(0.12f));
-	drawObject(testModel, testModelMatrix, myCustomShader);
+	// cladirea e deja in metri (1 unitate Blender = 1 m), deci fara scalare suplimentara
+	drawObject(barModel, sceneMatrix, myCustomShader);
 }
 
 void cleanup() {
