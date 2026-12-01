@@ -20,6 +20,8 @@
 #include "Camera.hpp"
 
 #include <iostream>
+#include <vector>
+#include <algorithm>
 
 
 int glWindowWidth = 1280;
@@ -39,10 +41,29 @@ GLint projectionLoc;
 GLint normalMatrixLoc;
 
 
+
 glm::vec3 lightDir;
 glm::vec3 lightColor;
 GLint lightDirLoc;
 GLint lightColorLoc;
+
+// Lumina ambientala: minimul de lumina de peste tot
+glm::vec3 ambientColor;
+GLint ambientColorLoc;
+
+// Becuri: lumini punctiforme - au pozitie si se sting cu distanta
+struct PointLight {
+	glm::vec3 position; // in coordonatele lumii (OpenGL)
+	glm::vec3 color; // culoare * intensitate
+	glm::vec3 attenuation;  // (Kc, Kl, Kq) - tabelul din laboratorul 8
+};
+std::vector<PointLight> pointLights;
+const int MAX_POINT_LIGHTS = 16;
+
+GLint numPointLightsLoc;
+GLint pointLightPosEyeLoc;
+GLint pointLightColorLoc;
+GLint pointLightAttenLoc;
 
 
 
@@ -166,7 +187,7 @@ void mouseCallback(GLFWwindow* window, double xpos, double ypos) {
 
 void processMovement() {
 	float step = cameraSpeed * deltaTime;
-	if (pressedKeys[GLFW_KEY_LEFT_SHIFT]) step *= 3.0f; // Shift = alergi
+	if (pressedKeys[GLFW_KEY_LEFT_SHIFT]) step *= 3.0f; //
 
 	if (pressedKeys[GLFW_KEY_W]) myCamera.move(gps::MOVE_FORWARD, step);
 	if (pressedKeys[GLFW_KEY_S]) myCamera.move(gps::MOVE_BACKWARD, step);
@@ -228,7 +249,7 @@ bool initOpenGLWindow() {
 }
 
 void initOpenGLState() {
-	glClearColor(0.05f, 0.05f, 0.07f, 1.0f);
+	glClearColor(0.01f, 0.012f, 0.03f, 1.0f); // cer de noapte
 	glViewport(0, 0, retina_width, retina_height);
 
 	glEnable(GL_DEPTH_TEST);
@@ -261,16 +282,49 @@ void initUniforms() {
 	normalMatrixLoc = glGetUniformLocation(myCustomShader.shaderProgram, "normalMatrix");
 	lightDirLoc     = glGetUniformLocation(myCustomShader.shaderProgram, "lightDir");
 	lightColorLoc   = glGetUniformLocation(myCustomShader.shaderProgram, "lightColor");
+	ambientColorLoc = glGetUniformLocation(myCustomShader.shaderProgram, "ambientColor");
 
-	// proiectia: fov 55 grade, aspect = latime/inaltime, near 0.1 m, far 200 m
+	
+	numPointLightsLoc   = glGetUniformLocation(myCustomShader.shaderProgram, "numPointLights");
+	pointLightPosEyeLoc = glGetUniformLocation(myCustomShader.shaderProgram, "pointLightPosEye");
+	pointLightColorLoc  = glGetUniformLocation(myCustomShader.shaderProgram, "pointLightColor");
+	pointLightAttenLoc  = glGetUniformLocation(myCustomShader.shaderProgram, "pointLightAtten");
+
 	projection = glm::perspective(glm::radians(55.0f),
 		(float)retina_width / (float)retina_height, 0.1f, 200.0f);
 	glUniformMatrix4fv(projectionLoc, 1, GL_FALSE, glm::value_ptr(projection));
 
-	// directia SPRE lumina, in coordonatele lumii
-	lightDir = glm::vec3(0.0f, 1.0f, 1.0f);
-	lightColor = glm::vec3(1.0f, 1.0f, 1.0f); // lumina alba
 	glUniform3fv(lightColorLoc, 1, glm::value_ptr(lightColor));
+	glUniform3fv(ambientColorLoc, 1, glm::value_ptr(ambientColor));
+}
+
+void initLights() {
+	// Luna: vine din fata cladirii (dinspre strada, +z) si de sus (+y)
+	lightDir   = glm::normalize(glm::vec3(0.3f, 0.7f, 1.0f));
+	lightColor = glm::vec3(0.10f, 0.12f, 0.22f);  // albastru inchis, slab
+
+	// Lumina ambientala: foarte putina, barul e intunecat
+	ambientColor = glm::vec3(0.03f, 0.03f, 0.045f);
+
+	// Culori si atenuari (Kc, Kl, Kq din tabelul din laboratorul 8)
+	glm::vec3 warmBulb(1.5f, 1.08f, 0.63f);         // bec cald, incandescent
+	glm::vec3 streetLamp(2.0f, 1.1f, 0.5f);         // felinar cu sodiu, portocaliu
+	glm::vec3 attenShort(1.0f, 0.35f, 0.44f);       // raza ~13 m
+	glm::vec3 attenLong(1.0f, 0.14f, 0.07f);        // raza ~32 m
+
+	// 3 becuri deasupra bratului lung al tejghelei (Blender y = 8.85 -> OpenGL z = -8.85)
+	pointLights.push_back({ glm::vec3(2.5f, 2.6f, -8.85f), warmBulb, attenShort });
+	pointLights.push_back({ glm::vec3(5.0f, 2.6f, -8.85f), warmBulb, attenShort });
+	pointLights.push_back({ glm::vec3(7.5f, 2.6f, -8.85f), warmBulb, attenShort });
+
+	// cate un bec deasupra fiecarei mese de separeu (centrul mesei, la 2.2 m)
+	pointLights.push_back({ glm::vec3(11.39f, 2.2f, -0.83f), warmBulb, attenShort });
+	pointLights.push_back({ glm::vec3(13.61f, 2.2f, -0.83f), warmBulb, attenShort });
+	pointLights.push_back({ glm::vec3(15.25f, 2.2f, -3.20f), warmBulb, attenShort });
+	pointLights.push_back({ glm::vec3(15.25f, 2.2f, -5.42f), warmBulb, attenShort });
+
+	// felinarul de pe trotuar, in fata barului
+	pointLights.push_back({ glm::vec3(8.0f, 4.0f, 1.6f), streetLamp, attenLong });
 }
 
 
@@ -292,14 +346,33 @@ void renderScene() {
 	view = myCamera.getViewMatrix();
 	glUniformMatrix4fv(viewLoc, 1, GL_FALSE, glm::value_ptr(view));
 
-	
-	glm::vec3 lightDirEye = glm::inverseTranspose(glm::mat3(view)) * lightDir;
-	glUniform3fv(lightDirLoc, 1, glm::value_ptr(lightDirEye));
-
-	
 	glm::mat4 sceneMatrix = glm::translate(glm::mat4(1.0f), sceneOffset);
 	sceneMatrix = glm::rotate(sceneMatrix, glm::radians(sceneAngleY), glm::vec3(0.0f, 1.0f, 0.0f));
 	sceneMatrix = glm::scale(sceneMatrix, glm::vec3(sceneScale));
+
+	// Luminile trebuie sa fie in ACELASI spatiu ca pixelii din shader: spatiul camerei.
+	// Le trecem prin aceleasi matrice ca scena (sceneMatrix, apoi view), ca sa se
+	// miste odata cu barul cand il rotim cu Q/E.
+	glm::mat4 sceneToEye = view * sceneMatrix;
+
+	// luna: e o DIRECTIE, deci folosim doar partea de rotatie (mat3), fara translatie
+	glm::vec3 lightDirEye = glm::normalize(glm::mat3(sceneToEye) * lightDir);
+	glUniform3fv(lightDirLoc, 1, glm::value_ptr(lightDirEye));
+
+	// becurile: sunt POZITII, deci folosim matricea completa (cu w = 1)
+	int n = (int)std::min(pointLights.size(), (size_t)MAX_POINT_LIGHTS);
+	std::vector<glm::vec3> posEye(n), colors(n), attens(n);
+	for (int i = 0; i < n; i++) {
+		posEye[i] = glm::vec3(sceneToEye * glm::vec4(pointLights[i].position, 1.0f));
+		colors[i] = pointLights[i].color;
+		attens[i] = pointLights[i].attenuation;
+	}
+	glUniform1i(numPointLightsLoc, n);
+	if (n > 0) {
+		glUniform3fv(pointLightPosEyeLoc, n, glm::value_ptr(posEye[0]));
+		glUniform3fv(pointLightColorLoc, n, glm::value_ptr(colors[0]));
+		glUniform3fv(pointLightAttenLoc, n, glm::value_ptr(attens[0]));
+	}
 
 
 	drawObject(barModel, sceneMatrix, myCustomShader);
@@ -321,6 +394,7 @@ int main(int argc, const char * argv[]) {
 	initOpenGLState();
 	initObjects();
 	initShaders();
+	initLights();
 	initUniforms();
 	myCamera.rotate(pitch, yaw);
 

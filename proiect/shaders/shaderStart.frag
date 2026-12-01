@@ -1,56 +1,69 @@
 #version 410 core
 
-in vec3 fNormal;
-in vec4 fPosEye;
+in vec3 fNormal; // normala suprafetei, in spatiul camerei
+in vec4 fPosEye; // pozitia pixelului, in spatiul camerei
 in vec2 fTexCoords;
 
 out vec4 fColor;
 
-uniform vec3 lightDir; // directia SPRE lumina
-uniform vec3 lightColor;
+// lumina directionala: luna
+uniform vec3 lightDir; // directia SPRE luna, in spatiul camerei
+uniform vec3 lightColor; // culoarea (si intensitatea) lunii
 
-// texturile obiectului, legate automat de Mesh::Draw dupa numele din .mtl
-uniform sampler2D diffuseTexture; // map_Kd  - culoarea
-uniform sampler2D specularTexture; // map_Ks  - cat de lucios e fiecare punct
+// lumini punctiforme
+#define MAX_POINT_LIGHTS 16
+uniform int  numPointLights;                       // cate becuri folosim efectiv
+uniform vec3 pointLightPosEye[MAX_POINT_LIGHTS];   // pozitia, in spatiul camerei
+uniform vec3 pointLightColor[MAX_POINT_LIGHTS];    // culoarea (si intensitatea)
+uniform vec3 pointLightAtten[MAX_POINT_LIGHTS];    // (Kc, Kl, Kq) pentru atenuare
 
-vec3 ambient;
-float ambientStrength = 0.2f;
-vec3 diffuse;
-vec3 specular;
-float specularStrength = 0.5f;
-float shininess = 32.0f;
+// lumina ambientala: un minim de lumina peste tot, ca sa nu fie nimic complet negru
+uniform vec3 ambientColor;
 
-// Iluminare per-pixel (Phong)
-void computeLightComponents()
+uniform sampler2D diffuseTexture;
+
+const float shininess = 32.0;
+const float specularStrength = 0.3;
+
+// Contributia unei singure lumini, cu modelul Blinn-Phong (laboratorul 8)
+//   N = normala, L = directia spre lumina, V = directia spre camera
+vec3 blinnPhong(vec3 N, vec3 L, vec3 V, vec3 lightCol, vec3 albedo)
 {
-	vec3 cameraPosEye = vec3(0.0f); // in spatiul camerei, camera e in origine
+    // difuza: cu cat suprafata e mai cu fata spre lumina, cu atat e mai luminata
+    float diff = max(dot(N, L), 0.0);
 
-	vec3 normalEye = normalize(fNormal); // interpolarea o poate "scurta", deci renormalizam
-	vec3 lightDirN = normalize(lightDir);
-	vec3 viewDirN  = normalize(cameraPosEye - fPosEye.xyz);
+    // speculara: vectorul la jumatate intre lumina si camera (half vector)
+    vec3 H = normalize(L + V);
+    float spec = (diff > 0.0) ? pow(max(dot(N, H), 0.0), shininess) : 0.0;
 
-	// ambientala: putina lumina peste tot
-	ambient = ambientStrength * lightColor;
-
-	// difuza: cat de "cu fata" spre lumina e suprafata (produs scalar = cosinusul unghiului)
-	diffuse = max(dot(normalEye, lightDirN), 0.0f) * lightColor;
-
-	// speculara: luciul
-	vec3 reflection = reflect(-lightDirN, normalEye);
-	float specCoeff = pow(max(dot(viewDirN, reflection), 0.0f), shininess);
-	specular = specularStrength * specCoeff * lightColor;
+    return diff * lightCol * albedo // culoarea obiectului, luminata
+         + specularStrength * spec * lightCol; // reflexul lucios are culoarea luminii
 }
 
 void main()
 {
-	computeLightComponents();
+    vec3 albedo = texture(diffuseTexture, fTexCoords).rgb;  // culoarea din textura
+    vec3 N = normalize(fNormal);
+    vec3 V = normalize(-fPosEye.xyz);  // camera e in origine in spatiul camerei
 
-	// harti de iluminare
-	vec3 texColor = texture(diffuseTexture, fTexCoords).rgb;
-	ambient  *= texColor;
-	diffuse  *= texColor;
-	specular *= texture(specularTexture, fTexCoords).rgb;
+    // pornim de la lumina ambientala
+    vec3 result = ambientColor * albedo;
 
-	vec3 color = min(ambient + diffuse + specular, 1.0f);
-	fColor = vec4(color, 1.0f);
+    // adunam luna
+    result += blinnPhong(N, normalize(lightDir), V, lightColor, albedo);
+
+    // adunam fiecare bec, slabit cu distanta
+    for (int i = 0; i < numPointLights; i++) {
+        vec3 toLight = pointLightPosEye[i] - fPosEye.xyz;
+        float d = length(toLight);
+        vec3 L = toLight / d;
+
+        // atenuarea: 1 / (Kc + Kl*d + Kq*d^2)
+        vec3 k = pointLightAtten[i];
+        float attenuation = 1.0 / (k.x + k.y * d + k.z * d * d);
+
+        result += attenuation * blinnPhong(N, L, V, pointLightColor[i], albedo);
+    }
+
+    fColor = vec4(min(result, 1.0), 1.0);
 }

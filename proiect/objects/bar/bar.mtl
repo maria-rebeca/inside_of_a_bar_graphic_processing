@@ -51,6 +51,16 @@ d 1.000000
 illum 2
 map_Kd concrete.png
 
+newmtl metal
+Ns 250.000000
+Ka 1.000000 1.000000 1.000000
+Ks 0.500000 0.500000 0.500000
+Ke 0.000000 0.000000 0.000000
+Ni 1.500000
+d 1.000000
+illum 2
+map_Kd metal_gold.png
+
 newmtl plaster
 Ns 250.000000
 Ka 1.000000 1.000000 1.000000
@@ -61,6 +71,26 @@ d 1.000000
 illum 2
 map_Kd plaster.png
 
+newmtl set1
+Ns 0.000000
+Ka 1.000000 1.000000 1.000000
+Ks 0.000000 0.000000 0.000000
+Ke 0.000000 0.000000 0.000000
+Ni 1.500000
+d 1.000000
+illum 1
+map_Kd booth_table.png
+
+newmtl set2
+Ns 0.000000
+Ka 1.000000 1.000000 1.000000
+Ks 0.000000 0.000000 0.000000
+Ke 0.000000 0.000000 0.000000
+Ni 1.500000
+d 1.000000
+illum 1
+map_Kd booth_seat.png
+
 newmtl tiles
 Ns 250.000000
 Ka 1.000000 1.000000 1.000000
@@ -70,6 +100,16 @@ Ni 1.500000
 d 1.000000
 illum 2
 map_Kd tiles.png
+
+newmtl wood_counter
+Ns 250.000000
+Ka 1.000000 1.000000 1.000000
+Ks 0.500000 0.500000 0.500000
+Ke 0.000000 0.000000 0.000000
+Ni 1.500000
+d 1.000000
+illum 2
+map_Kd wood_counter.png
 
 newmtl wood_floor
 Ns 250.000000
