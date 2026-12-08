@@ -21,7 +21,9 @@ namespace gps {
         //yaw - camera rotation around the y axis
         //pitch - camera rotation around the x axis
         void rotate(float pitch, float yaw);
-        
+        //pozitia camerei in lume (folosita ca usile sa se deschida cand te apropii)
+        glm::vec3 getPosition() const { return cameraPosition; }
+
     private:
         glm::vec3 cameraPosition;
         glm::vec3 cameraTarget;

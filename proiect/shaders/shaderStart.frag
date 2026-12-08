@@ -22,8 +22,12 @@ uniform vec3 ambientColor;
 
 uniform sampler2D diffuseTexture;
 
+// 1 = obiectul lumineaza singur (ecran, LED, neon): culoarea lui apare intreaga,
+//     chiar si in intuneric; 0 = obiect obisnuit, luminat doar de becuri
+uniform float emissive;
+
 const float shininess = 32.0;
-const float specularStrength = 0.3;
+uniform float specularStrength;   // cat de lucios e obiectul desenat acum (setat din main.cpp)
 
 // Contributia unei singure lumini, cu modelul Blinn-Phong (laboratorul 8)
 //   N = normala, L = directia spre lumina, V = directia spre camera
@@ -64,6 +68,9 @@ void main()
 
         result += attenuation * blinnPhong(N, L, V, pointLightColor[i], albedo);
     }
+
+    // lumina proprie (emisie): se aduna peste tot restul
+    result += emissive * albedo;
 
     fColor = vec4(min(result, 1.0), 1.0);
 }
