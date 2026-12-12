@@ -1,12 +1,2 @@
-﻿  Camera.cpp
-  main.cpp
-  Mesh.cpp
-  Model3D.cpp
-  Shader.cpp
-  stb_image.cpp
-  tiny_obj_loader.cpp
-  Generating Code...
-glew32s.lib(glew.obj) : warning LNK4099: PDB 'vc120.pdb' was not found with 'glew32s.lib(glew.obj)' or at 'D:\facultate_3_1\proiect_PG\proiect\x64\Debug\vc120.pdb'; linking object as if no debug info
-LINK : warning LNK4098: defaultlib 'MSVCRT' conflicts with use of other libs; use /NODEFAULTLIB:library
-LINK : warning LNK4098: defaultlib 'LIBCMT' conflicts with use of other libs; use /NODEFAULTLIB:library
+﻿  main.cpp
   proiect.vcxproj -> D:\facultate_3_1\proiect_PG\proiect\x64\Debug\proiect.exe

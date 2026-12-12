@@ -263,11 +263,17 @@ limb(L_SH, L_EL, 0.062, "suit"); limb(L_EL, L_HA + Vector((0, 0, 0.05)), 0.058, 
 torus(0.06, 0.02, L_HA + Vector((0, 0, 0.06)), "fur")
 sphere(1, L_HA, "skin", scale=(0.035, 0.05, 0.07))
 
-# bratul DREPT: cotul indoit, tine halba in dreptul burtii
+# bratul DREPT: cotul indoit, tine halba in dreptul burtii.
+# E ANIMAT (ridica halba), deci il exportam separat, in 3 piese legate ierarhic:
+#   brat (se roteste in umar) -> antebrat + mana (se roteste in cot) -> halba (ramane dreapta)
 R_SH, R_EL, R_HA = Vector((0.27, 0, 1.42)), Vector((0.32, 0.02, 1.15)), Vector((0.24, -0.24, 1.13))
-limb(R_SH, R_EL, 0.062, "suit"); limb(R_EL, R_HA + Vector((0.02, 0.05, 0)), 0.058, "suit")
+n0 = len(PIECES)
+limb(R_SH, R_EL, 0.062, "suit")
+n1 = len(PIECES)
+limb(R_EL, R_HA + Vector((0.02, 0.05, 0)), 0.058, "suit")
 torus(0.06, 0.02, R_HA + Vector((0.015, 0.04, 0)), "fur", rot=(R90, 0, 0.3))
 sphere(1, R_HA, "skin", scale=(0.05, 0.06, 0.045))
+n2 = len(PIECES)
 
 # halba de bere (manerul spre mana)
 MUG = R_HA + Vector((-0.06, -0.02, 0.04))
@@ -276,6 +282,9 @@ cyl(0.053, 0.012, MUG + Vector((0, 0, -0.075)), "glass")
 cyl(0.054, 0.03, MUG + Vector((0, 0, 0.085)), "foam")
 sphere(1, MUG + Vector((0.01, -0.01, 0.10)), "foam", scale=(0.05, 0.05, 0.02))
 torus(0.035, 0.01, MUG + Vector((0.055, 0, 0)), "glass", rot=(R90, 0, 0))
+n3 = len(PIECES)
+UPPER_ARM, FOREARM, MUG_PARTS = PIECES[n0:n1], PIECES[n1:n2], PIECES[n2:n3]
+del PIECES[n0:n3]
 
 # cap de manechin: oval, neted, fara zambet
 HEAD = Vector((0, -0.01, 1.66))
@@ -353,23 +362,35 @@ for i in range(41):
 # =====================================================================
 # 5. Unire intr-un singur obiect + export
 # =====================================================================
-bpy.ops.object.select_all(action="DESELECT")
-for o in PIECES:
-    o.select_set(True)
-bpy.context.view_layer.objects.active = PIECES[0]
-bpy.ops.object.join()
-santa = bpy.context.active_object
-santa.name = santa.data.name = "santa"
+def join_export(parts, name):
+    """Uneste piesele intr-un obiect si il exporta (originea ramane cea a manechinului,
+    pivotii - umar, cot, halba - ii aplicam din C++ cu translate-rotate-translate)."""
+    bpy.ops.object.select_all(action="DESELECT")
+    for o in parts:
+        o.select_set(True)
+    bpy.context.view_layer.objects.active = parts[0]
+    bpy.ops.object.join()
+    ob = bpy.context.active_object
+    ob.name = ob.data.name = name
+    bpy.ops.object.select_all(action="DESELECT")
+    ob.select_set(True)
+    bpy.ops.wm.obj_export(
+        filepath=os.path.join(OUT_DIR, name + ".obj"),
+        export_selected_objects=True,
+        forward_axis="NEGATIVE_Z", up_axis="Y",       # Blender Z-sus -> OpenGL Y-sus
+        export_uv=True, export_normals=True,
+        export_materials=True, export_pbr_extensions=False,
+        export_triangulated_mesh=True, apply_modifiers=True,
+        path_mode="STRIP")                             # map_Kd santa_atlas.png
+    return ob
 
-bpy.ops.wm.obj_export(
-    filepath=os.path.join(OUT_DIR, "santa.obj"),
-    export_selected_objects=True,
-    forward_axis="NEGATIVE_Z", up_axis="Y",       # Blender Z-sus -> OpenGL Y-sus
-    export_uv=True, export_normals=True,
-    export_materials=True, export_pbr_extensions=False,
-    export_triangulated_mesh=True, apply_modifiers=True,
-    path_mode="STRIP")                             # map_Kd santa_atlas.png
+santa = join_export(PIECES, "santa")
 print("EXPORTED", len(santa.data.vertices), "varfuri, inaltime", round(santa.dimensions.z, 2))
+join_export(UPPER_ARM, "santa_upper_arm")
+join_export(FOREARM, "santa_forearm")
+join_export(MUG_PARTS, "santa_mug")
+gl = lambda v: "glm::vec3(%.3ff, %.3ff, %.3ff)" % (v.x, v.z, -v.y)
+print("PIVOTS shoulder", gl(R_SH), "elbow", gl(R_EL), "mug", gl(MUG))
 
 img.filepath = atlas_path
 bpy.ops.wm.save_as_mainfile(filepath=os.path.join(ROOT, "santa.blend"))

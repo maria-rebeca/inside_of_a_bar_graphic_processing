@@ -29,7 +29,6 @@ namespace gps {
     struct Texture {
 
         GLuint id;
-        //ambientTexture, diffuseTexture, specularTexture
         std::string type;
         std::string path;
     };

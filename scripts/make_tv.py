@@ -5,7 +5,7 @@
 #    & "C:\Program Files\Blender Foundation\Blender 5.3\blender.exe" -b --factory-startup --python scripts\make_tv.py
 #
 #  Imaginea de pe ecran: pune poza ta (cadrul din film) in folderul
-#      assets\tv\   (.png sau .jpg; se ia prima, in ordine alfabetica)
+#      assets\tv\   (.png sau .jpg; se ia cea mai recenta)
 #  si ruleaza scriptul din nou. Daca nu exista, pune "purici" (fara semnal).
 #  Ideal poza sa fie 16:9 (ex. 1920x1080) - o redimensionam la 1024x512.
 #
@@ -24,7 +24,7 @@ reset_scene()
 OUT = os.path.join(ROOT, "proiect", "objects", "tv")
 os.makedirs(OUT, exist_ok=True)
 
-USE_PHOTO = False                # True = poza din assets\tv\ pe ecran; False = "purici"
+USE_PHOTO = True                 # True = poza din assets\tv\ pe ecran; False = "purici"
 TILT = math.radians(12)          # cat de mult e aplecat televizorul in jos
 PIVOT = (0, -0.23, 0)            # unde se termina bratele = axa de inclinare
 
@@ -37,8 +37,8 @@ led = np.zeros((16, 16, 3)); led[...] = (1.0, 0.02, 0.02)
 led_img = save_png(led, os.path.join(OUT, "tv_led.png"))
 
 # ecranul: poza utilizatorului sau "purici"
-user = sorted(f for f in glob.glob(os.path.join(ROOT, "assets", "tv", "*"))
-              if f.lower().endswith((".png", ".jpg", ".jpeg")))   # prima poza din folder
+user = sorted([f for f in glob.glob(os.path.join(ROOT, "assets", "tv", "*"))
+              if f.lower().endswith((".png", ".jpg", ".jpeg"))], key=os.path.getmtime, reverse=True)   # cea mai noua poza din folder
 screen_path = os.path.join(OUT, "tv_screen.png")
 if USE_PHOTO and user:
     img = bpy.data.images.load(user[0])
