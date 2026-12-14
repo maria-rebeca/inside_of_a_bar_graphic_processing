@@ -1,58 +1,68 @@
 #version 410 core
 
+// fragment shader are un singur scop:
+// - sa spuna ce culoare are pixelul
+
+// iau culoarea din textura,
+// o luminez cu toate luminile (lumina de fundal, luna, becurile, spoturile),
+// adaug ceata,
+// scriu culoarea finala
+
+// valorile primite din vertex shader, deja amestecate pt pixelul curent
 in vec3 fNormal;
-in vec4 fPosEye; // pozitia pixelului, in spatiul camerei
+in vec4 fPosEye; 
 in vec2 fTexCoords;
 in vec4 fPosLightSpace;
 
 out vec4 fColor;
 
 // lumina directionala: luna
-uniform vec3 lightDir;
+uniform vec3 lightDir; // directia spre luna
 uniform vec3 lightColor; // culoarea (si intensitatea) lunii
 
 // lumini punctiforme
 #define MAX_POINT_LIGHTS 48
-uniform int  numPointLights;                      
-uniform vec3 pointLightPosEye[MAX_POINT_LIGHTS];   // pozitia, in spatiul camerei
-uniform vec3 pointLightColor[MAX_POINT_LIGHTS];    // culoarea (si intensitatea)
-uniform vec3 pointLightAtten[MAX_POINT_LIGHTS];    // (Kc, Kl, Kq) pentru atenuare
+uniform int  numPointLights; // care becuri sunt de fapt aprinse
+uniform vec3 pointLightPosEye[MAX_POINT_LIGHTS];   // unde e fiecare bec (fata de camera)
+uniform vec3 pointLightColor[MAX_POINT_LIGHTS];    // ce culoare are fiecare bec
+uniform vec3 pointLightAtten[MAX_POINT_LIGHTS];    // (Kc, Kl, Kq) pentru atenuare pt fiecare bec
 
 // lumini SPOT: lampile de deasupra meselor de biliard, lampa de la darts
-//   lumineaza doar in interiorul unui con: complet in unghiul interior, deloc in afara
-//   unghiului exterior, iar intre ele intensitatea scade lin
+//   lumineaza doar in interiorul unui con
 #define MAX_SPOT_LIGHTS 10
-uniform int  numSpotLights;
-uniform vec3 spotPosEye[MAX_SPOT_LIGHTS];     // pozitia, in spatiul camerei
-uniform vec3 spotDirEye[MAX_SPOT_LIGHTS];     // directia in care lumineaza, in spatiul camerei
-uniform vec3 spotColor[MAX_SPOT_LIGHTS];
-uniform vec2 spotCutoff[MAX_SPOT_LIGHTS];     // (cos unghi interior, cos unghi exterior)
+uniform int  numSpotLights; // nr spoturi aprinse
+uniform vec3 spotPosEye[MAX_SPOT_LIGHTS];   // unde e fiecare spot (fata de camera)
+uniform vec3 spotDirEye[MAX_SPOT_LIGHTS];   // directia in care lumineaza fiecare spot, in spatiul camerei
+uniform vec3 spotColor[MAX_SPOT_LIGHTS];    // culoarea
+uniform vec2 spotCutoff[MAX_SPOT_LIGHTS];   // cat de larg e conul de lumina (cos unghi interior, cos unghi exterior)
 
 
+// lumina de fundal
 uniform vec3 ambientColor;
 
+// textura obiectului
 uniform sampler2D diffuseTexture;
 
-// UMBRE (shadow mapping, laboratorul 9): harta de adancime randata din directia lunii
-uniform sampler2D shadowMap;
-uniform int shadowsOn;
+// UMBRE
+uniform sampler2D shadowMap; // poza facuta din pozitia lunii, in care fiecare pixel retine cat de departe e primul obiect pe care il loveste lumina 
+uniform int shadowsOn; // arata daca umbrele sunt pornite (1) sau oprite (0): (tasta H)
 
-// 1 = umbrire "flat": o singura normala pe tot triunghiul; 0 = "smooth" (normalele din model)
-uniform int flatShading;
+uniform int flatShading; // umbrire flat (1) sau umbrire smooth (0): (tasta 7)
 
-// CEATA exponentiala patratica: cu cat pixelul e mai departe, cu atat e mai "inghitit" de ceata
-uniform float fogDensity;   // 0 = fara ceata
+// CEATA 
+// exponentiala patratica: cu cat pixelul e mai departe, cu atat e mai inghitit de ceata
+uniform float fogDensity; // ceata (1) sau fara ceata (0): (tasta F)
 uniform vec3 fogColor;
 
-// 1 = obiectul lumineaza singur (ecran, LED, neon): culoarea lui apare intreaga,
-//     chiar si in intuneric; 0 = obiect obisnuit, luminat doar de becuri
-uniform float emissive;
 
-const float shininess = 32.0;
-uniform float specularStrength;   // cat de lucios e obiectul desenat acum (setat din main.cpp)
+uniform float emissive; // obiectul lumineaza singur (1): pentru ecrane, neoane, leduri
+                        // obiect obisnuit (0)
 
-// opacitatea: 1 = obiect opac; < 1 = sticla (se amesteca cu ce e in spate, vezi blending in main.cpp)
-uniform float alpha;
+const float shininess = 32.0; // cat de concentrat e luciul (shiness mica: pata lucioasa mare si difuza, shiness mare: pata mica si ascutita)
+uniform float specularStrength; // cat de lucios e obiectul desenat acum (setat din main.cpp): sticla mai lucioasa decat lemnul
+
+// opacitatea
+uniform float alpha; // 1 inseamna opac, transparenta creste spre 0
 
 // Contributia unei singure lumini, cu modelul Blinn-Phong (laboratorul 8)
 //   N = normala, L = directia spre lumina, V = directia spre camera
@@ -70,7 +80,7 @@ vec3 blinnPhong(vec3 N, vec3 L, vec3 V, vec3 lightCol, vec3 baseColor)
          + specularStrength * spec * lightCol; // reflexul lucios are culoarea luminii
 }
 
-// 1 = pixelul e in umbra lunii, 0 = e luminat. PCF: facem media a 3x3 teste vecine,
+// 1 = pixelul e in umbra lunii, 0 = e luminat. PCF: facem media a 5x5 teste vecine,
 // ca marginea umbrei sa fie moale, nu in trepte.
 float computeShadow(vec3 N, vec3 L)
 {

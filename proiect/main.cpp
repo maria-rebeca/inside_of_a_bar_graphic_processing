@@ -159,10 +159,8 @@ const glm::vec3 fridgeLightBase(0.55f, 0.65f, 0.78f);
 
 // Frigiderul Coca-Cola
 gps::Model3D cokeFridge, cokeFridgeGlow, cokeFridgeDoor, cokeFridgeGlass;
-gps::Model3D drinkModels[3];                         
-const char* DRINK_NAMES[3] = { "Coca-Cola", "Sprite", "Fanta" };
+gps::Model3D drinkModels[3];                         // Cola, Sprite, Fanta
 const glm::vec3 cokeHinge(0.54f, 0.0f, -10.31f);     
-const glm::vec3 cokeFront(0.86f, 0.0f, -10.31f);     
 const float COKE_OPEN_ANGLE = -100.0f;             
 bool cokeOpen = false;
 float cokeDoorAngle = 0.0f;
@@ -170,19 +168,14 @@ int cokeLightIndex = -1;
 const glm::vec3 cokeLightBase(0.62f, 0.62f, 0.70f);
 
 struct DrinkSlot {
-	int type;          
-	glm::vec3 pos;     
-	bool taken;    
+	int type;          // 0 = Cola, 1 = Sprite, 2 = Fanta
+	glm::vec3 pos;     // locul sticlei pe raft
 };
 std::vector<DrinkSlot> drinkSlots;                   
-int selectedDrink = 0;                               
-int heldSlot = -1;                                   
-float grabT = 0.0f;                              
-bool returning = false;                              
-const float GRAB_TIME = 0.5f;                       
-const float GRAB_DIST = 2.2f;                        
-const glm::vec3 HAND_POS(0.20f, -0.22f, -0.42f);     
-glm::vec3 camScenePos;                            
+
+const float GRAB_TIME = 0.5f;                        // cat dureaza sa iei / sa pui halba
+const float GRAB_DIST = 2.2f;                        // de cat de aproape poti lua halba
+glm::vec3 camScenePos;                               // camera, in coordonatele barului
 
 
 gps::Model3D counterProps;   
@@ -271,34 +264,15 @@ float steamTimer = 0.0f, smokeTimer = 0.0f;
 
 gps::Model3D storage;          
 gps::Model3D bulbCord, bulbGlow;  
-gps::Model3D mouseBody, mouseTail; 
+gps::Model3D mouseBody, mouseTail;                  
+const glm::vec3 MOUSE_POS(9.78f, 0.0f, -13.16f);    
+const float MOUSE_ANGLE = 125.0f;           
+const glm::vec3 MOUSE_TAIL_BASE(-0.050f, 0.022f, 0.0f); 
 const glm::vec3 BULB_PIVOT(7.90f, 3.60f, -14.45f);  
 const float BULB_CORD = 0.96f;                       
 const glm::vec3 bulbLightBase(1.00f, 0.72f, 0.38f);
 float bulbSwing = 0.0f;                              
 int bulbLightIndex = -1;
-
-struct MouseStop { glm::vec2 p; float wait; float speed; }; 
-const MouseStop mousePath[] = {
-	{ glm::vec2(10.25f, -13.30f), 4.0f, 0.0f },  
-	{ glm::vec2(9.87f, -13.30f), 1.6f, 0.25f },  
-	{ glm::vec2(9.20f, -13.40f), 0.6f, 0.6f },   
-	{ glm::vec2(8.55f, -13.95f), 2.5f, 0.5f },  
-	{ glm::vec2(7.70f, -14.30f), 0.8f, 0.5f },  
-	{ glm::vec2(7.10f, -14.05f), 1.5f, 0.4f },  
-	{ glm::vec2(8.10f, -14.40f), 0.0f, 1.3f },   
-	{ glm::vec2(9.60f, -13.30f), 0.0f, 1.3f },   
-	{ glm::vec2(10.25f, -13.30f), 0.0f, 0.9f }, 
-};
-const float MOUSE_WALL_X = 9.918f;   
-const int MOUSE_STOPS = sizeof(mousePath) / sizeof(mousePath[0]);
-const glm::vec3 MOUSE_TAIL_BASE(-0.050f, 0.022f, 0.0f);   
-glm::vec2 mousePos = mousePath[0].p;
-int mouseNext = 1;              
-float mouseWait = 2.0f;       
-float mouseYaw = 180.0f;       
-bool mouseMoving = false;
-bool mouseHidden = true;
 
 
 gps::Model3D roofModel;         
@@ -342,7 +316,6 @@ gps::Model3D poolRoom;
 gps::Model3D poolGlow;          
 gps::Model3D ballModels[16];    
 gps::Model3D cueModel;          
-gps::Model3D dartModel;         
 
 
 struct SpotLight {
@@ -379,11 +352,6 @@ void poolShot();
 
 
 const glm::vec3 BOARD_FACE(23.78f, 1.73f, -13.5f);   
-const glm::vec3 DART_HAND(21.15f, 1.72f, -13.42f);    
-const float DART_FLIGHT = 0.45f;                      
-struct Dart { glm::vec3 from, to; float t; };
-std::vector<Dart> thrownDarts;
-void throwDart();
 
 enum BeerState { BEER_IDLE, BEER_POURING, BEER_DRINKING };
 BeerState beerState = BEER_IDLE;
@@ -423,43 +391,9 @@ void mugButton() { //Y
 }
 
 
-int nextSlotOfType(int type) {
-	for (int i = 0; i < (int)drinkSlots.size(); i++)
-		if (drinkSlots[i].type == type && !drinkSlots[i].taken)
-			return i;
-	return -1;
-}
-
-void selectDrink(int type) {
-	selectedDrink = type;
-	std::cout << "Ai ales: " << DRINK_NAMES[type] << " (G = o iei din frigider)" << std::endl;
-}
-
-void grabOrReturnDrink() {
-	if (heldSlot >= 0) {
-		if (returning || grabT < 1.0f) return;
-		if (!cokeOpen) { std::cout << "Deschide usa frigiderului (N) ca sa pui sticla la loc." << std::endl; return; }
-		returning = true;
-		return;
-	}
-	if (!cokeOpen) { std::cout << "Usa frigiderului e inchisa - apasa N." << std::endl; return; }
-	if (glm::distance(camScenePos, cokeFront) > GRAB_DIST) {
-		std::cout << "Esti prea departe de frigider." << std::endl;
-		return;
-	}
-	int s = nextSlotOfType(selectedDrink);
-	if (s < 0) { std::cout << "Nu mai e " << DRINK_NAMES[selectedDrink] << "!" << std::endl; return; }
-	heldSlot = s;
-	drinkSlots[s].taken = true;    // nu o mai desenam in frigider
-	grabT = 0.0f;
-	returning = false;
-	std::cout << "Ai luat un " << DRINK_NAMES[selectedDrink] << ". (G = il pui la loc)" << std::endl;
-}
-
 void loadDrinkSlots(const char* path) {
 	std::ifstream f(path);
 	DrinkSlot s;
-	s.taken = false;
 	while (f >> s.type >> s.pos.x >> s.pos.y >> s.pos.z)
 		drinkSlots.push_back(s);
 	std::cout << "Sticle in frigiderul Coca-Cola: " << drinkSlots.size() << std::endl;
@@ -469,7 +403,6 @@ GLint alphaLoc; // opacitatea (1 = opac, < 1 = sticla)
 
 // cat de mult lumineaza singur obiectul desenat (0 = deloc, 1 = complet)
 GLint emissiveLoc;
-GLint clipPlaneLoc;
 
 
 gps::Model3D wcModel;
@@ -541,98 +474,104 @@ const char* LIGHT_MODE_NAMES[3] = { "toate luminile", "doar luna (lumina directi
 float santaPhase = 0.0f;
 
 
-struct TourEvent { float at; std::function<void()> fn; }; // at = secunde dupa sosire
+struct TourEvent { float at; std::function<void()> fn; }; // at = la cate secunde dupa sosire
 struct TourStop {
 	glm::vec3 pos; float yaw, pitch;
-	float hold; // cat sta pe loc (0 = doar trece prin punct)
-	const char* caption; 
+	bool rest;              // true = camera se opreste aici (stop), false = doar trece (via)
+	float hold;             // cate secunde sta pe loc
+	const char* caption;    // textul din titlul ferestrei
 	std::vector<TourEvent> events;
-	std::function<void(float)> during; 
-	float travel; // cate secunde dureaza drumul pana aici
-	float fixedTravel = 0.0f;
+	float seconds;          // durata drumului pana aici (0 = calculata din distanta)
+	float travel;           // durata drumului pana aici, in secunde
 };
 std::vector<TourStop> tour;
-std::vector<float> tourArrive, tourDepart;
-std::vector<size_t> tourFired; // cate actiuni s-au executat deja la fiecare oprire
+std::vector<float> tourArrive, tourDepart;   // cand ajunge / cand pleaca, pentru fiecare punct
+std::vector<size_t> tourFired;               // cate actiuni s-au executat deja la fiecare punct
 bool tourOn = false;
 float tourTime = 0.0f;
 int tourCaption = -1;
+const float TOUR_SPEED = 1.5f;               // metri pe secunda
 void mugButton();
 
 TourStop stop(glm::vec3 pos, float yaw, float pitch, float hold, const char* caption,
-              std::vector<TourEvent> events = {}, std::function<void(float)> during = nullptr) {
-	return TourStop{ pos, yaw, pitch, hold, caption, events, during, 0.0f };
+              std::vector<TourEvent> events = {}, float seconds = 0.0f) {
+	return TourStop{ pos, yaw, pitch, true, hold, caption, events, seconds, 0.0f };
 }
-TourStop via(glm::vec3 pos, float yaw, float pitch) { return stop(pos, yaw, pitch, 0.0f, nullptr); }
-TourStop timed(TourStop s, float seconds) { s.fixedTravel = seconds; return s; } 
-
-
-void restartMouse() {
-	mousePos = mousePath[0].p; mouseNext = 1; mouseWait = 0.3f; mouseHidden = true;
+TourStop via(glm::vec3 pos, float yaw, float pitch, float seconds = 0.0f) {
+	return TourStop{ pos, yaw, pitch, false, 0.0f, nullptr, {}, seconds, 0.0f };
 }
 
 void buildTour() {
 	tour = {
+		// coboram din cer peste oras; aragazul il pornim de acum, ca in bucatarie sa iasa deja abur
 		stop(glm::vec3(6.0f, 30.0f, -24.0f), 90.0f, -50.0f, 1.0f, "Orasul noaptea, ninge",
-			{ { 0.0f, [] { stoveOn = false; } } }),
-		timed(stop(glm::vec3(1.5f, 1.8f, 5.0f), 160.0f, 3.0f, 1.5f, "Strada: farmacia, blocul, masina"), 9.0f),
-		timed(via(glm::vec3(1.5f, 1.6f, 1.6f), -90.0f, 2.0f), 4.0f),
-		via(glm::vec3(1.5f, 1.6f, -0.4f), -90.0f, 4.0f),
-		via(glm::vec3(2.2f, 1.6f, -1.3f), -20.0f, 0.0f),
-		via(glm::vec3(3.4f, 1.6f, -1.9f), -70.0f, -4.0f),
+			{ { 0.0f, [] { stoveOn = true; } } }),
+		stop(glm::vec3(1.5f, 1.8f, 5.0f), 160.0f, 3.0f, 0.0f, "Strada: farmacia, blocul, masina", {}, 9.0f),
+		// ne intoarcem spre usa si intram
+		via(glm::vec3(1.5f, 1.6f, 1.6f), -90.0f, 0.0f),
+		via(glm::vec3(1.5f, 1.6f, -0.4f), -90.0f, 0.0f),
+		via(glm::vec3(2.2f, 1.6f, -1.3f), -45.0f, 0.0f),
+		stop(glm::vec3(3.0f, 1.6f, -2.6f), 45.0f, -12.0f, 2.0f, "Mosul si semnul de podea uda"),
+		// frigiderul Coca-Cola
 		via(glm::vec3(3.3f, 1.6f, -4.6f), -110.0f, -6.0f),
 		via(glm::vec3(2.0f, 1.6f, -7.6f), -120.0f, -10.0f),
 		via(glm::vec3(0.7f, 1.55f, -8.4f), -95.0f, -15.0f),
-		stop(glm::vec3(0.8f, 1.5f, -9.1f), -90.0f, -18.0f, 2.3f, "Frigiderul: deschidem usa si luam un Sprite",
-			{ { 0.1f, [] { cokeOpen = true; } }, { 0.6f, [] { selectDrink(1); } }, { 0.9f, [] { grabOrReturnDrink(); } },
-			  { 1.8f, [] { cokeOpen = false; } } }),
+		stop(glm::vec3(0.8f, 1.5f, -9.1f), -90.0f, -18.0f, 2.3f, "Frigiderul Coca-Cola: usa se deschide",
+			{ { 0.1f, [] { cokeOpen = true; } }, { 1.8f, [] { cokeOpen = false; } } }),
+		// dozatorul: umplem halba, o luam in mana si o bem
 		via(glm::vec3(0.95f, 1.6f, -9.75f), -10.0f, -10.0f),
-		stop(glm::vec3(3.0f, 1.58f, -9.45f), 90.0f, -34.0f, 8.4f, "Dozatorul: umplem halba, o luam in mana si o bem",
+		stop(glm::vec3(3.0f, 1.58f, -9.45f), 90.0f, -34.0f, 8.4f, "Dozatorul: umplem halba si o bem",
 			{ { 0.1f, [] { if (beerFill >= 1.0f) beerFill = 0.0f; beerButton(); } },
 			  { 4.25f, [] { mugButton(); } },
 			  { 4.9f, [] { beerButton(); } },
 			  { 7.8f, [] { mugButton(); } } }),
-		via(glm::vec3(1.4f, 1.6f, -9.4f), 150.0f, 0.0f),
-		via(glm::vec3(0.7f, 1.6f, -8.5f), 90.0f, 0.0f),
-		via(glm::vec3(1.7f, 1.6f, -7.6f), 10.0f, 0.0f),
+		// bucataria
+		via(glm::vec3(2.3f, 1.6f, -10.0f), -90.0f, 0.0f),
+		via(glm::vec3(2.5f, 1.65f, -11.2f), -90.0f, -8.0f),
+		stop(glm::vec3(2.4f, 1.75f, -12.5f), -95.0f, -20.0f, 2.5f, "Bucataria: aragazul, capacul care salta, aburul"),
+		// iesim si traversam sala mare pana la biliard
+		via(glm::vec3(2.5f, 1.65f, -11.2f), 90.0f, 0.0f),
+		via(glm::vec3(2.0f, 1.6f, -9.8f), 120.0f, 0.0f),
+		via(glm::vec3(0.7f, 1.6f, -8.7f), 60.0f, 0.0f),
+		via(glm::vec3(1.7f, 1.6f, -7.6f), 0.0f, 0.0f),
 		via(glm::vec3(11.3f, 1.6f, -7.4f), 0.0f, 0.0f),
 		via(glm::vec3(15.2f, 1.6f, -8.4f), 0.0f, -10.0f),
 		stop(glm::vec3(17.0f, 1.95f, -7.1f), -52.0f, -28.0f, 4.0f, "Biliard: fizica bilelor si coliziuni",
 			{ { 0.2f, [] { poolShot(); } } }),
+		// lounge-ul
 		via(glm::vec3(20.0f, 1.6f, -7.0f), 90.0f, 0.0f),
-		stop(glm::vec3(21.2f, 1.5f, -3.0f), -59.0f, -10.0f, 0.5f, "Lounge: tonomatul, canapelele",
+		stop(glm::vec3(21.2f, 1.5f, -3.0f), -59.0f, -10.0f, 1.0f, "Lounge: tonomatul, lumanarile",
 			{ { 0.0f, [] { jukeboxOn = true; } } }),
+		// iesim pe sub bolta si mergem la baia barbatilor
 		via(glm::vec3(15.0f, 1.6f, -4.0f), -110.0f, 0.0f),
 		via(glm::vec3(14.5f, 1.6f, -10.2f), -90.0f, 0.0f),
 		via(glm::vec3(14.5f, 1.6f, -12.0f), -90.0f, 0.0f),
 		stop(glm::vec3(14.5f, 1.6f, -13.6f), -60.0f, 0.0f, 1.5f, "Baia barbatilor: usa se deschide singura, neonul palpaie"),
+		// magazia: coboram langa gaura soricelului
 		via(glm::vec3(14.5f, 1.6f, -12.4f), 150.0f, 0.0f),
 		via(glm::vec3(13.5f, 1.6f, -12.1f), 180.0f, 0.0f),
-		stop(glm::vec3(7.5f, 1.6f, -12.2f), -90.0f, -10.0f, 0.0f, nullptr, { { 0.0f, [] { restartMouse(); } } }),
+		via(glm::vec3(7.5f, 1.6f, -12.2f), -90.0f, -10.0f),
 		via(glm::vec3(7.5f, 1.2f, -13.5f), -30.0f, -15.0f),
-		stop(glm::vec3(9.45f, 0.25f, -13.6f), 30.0f, -18.0f, 3.5f, "Magazia: soricelul iese din gaura (plan de decupare)"),
-		via(glm::vec3(7.5f, 1.2f, -13.5f), 90.0f, 0.0f),
-		via(glm::vec3(7.6f, 1.6f, -12.1f), 0.0f, 0.0f),
-		via(glm::vec3(13.6f, 1.6f, -12.0f), 0.0f, 0.0f),
-		via(glm::vec3(14.5f, 1.6f, -10.3f), 120.0f, 0.0f),
-		via(glm::vec3(12.5f, 1.6f, -7.6f), 180.0f, 0.0f),
-		via(glm::vec3(1.7f, 1.6f, -7.6f), 180.0f, 0.0f),
-		via(glm::vec3(0.7f, 1.6f, -8.7f), -60.0f, 0.0f),
-		via(glm::vec3(2.0f, 1.6f, -9.8f), -70.0f, 0.0f),
-		via(glm::vec3(2.5f, 1.65f, -11.2f), -90.0f, -8.0f),
-		stop(glm::vec3(2.4f, 1.75f, -12.5f), -95.0f, -20.0f, 5.0f, "Bucataria: aragazul porneste, capacul salta, iese abur",
-			{ { 0.0f, [] { stoveOn = true; } } }),
+		stop(glm::vec3(9.45f, 0.25f, -13.6f), 30.0f, -18.0f, 2.0f, "Magazia: soricelul langa gaura lui"),
+		// urcam prin acoperis si iesim deasupra strazii, cu fata spre bar
+		via(glm::vec3(9.0f, 11.0f, -12.0f), 90.0f, -20.0f, 4.0f),
+		stop(glm::vec3(32.0f, 10.0f, 3.5f), -150.0f, -23.0f, 3.0f, "Barul vazut de afara", {}, 8.0f),
 	};
-	for (size_t i = 1; i < tour.size(); i++)
-		tour[i].travel = (tour[i].fixedTravel > 0.0f) ? tour[i].fixedTravel
-			: glm::max(1.2f, glm::distance(tour[i].pos, tour[i - 1].pos) / 1.5f);
-	tour[0].travel = 0.0f;
+
+	// cat dureaza drumul pana la fiecare punct si cand ajunge / pleaca camera
 	tourArrive.resize(tour.size()); tourDepart.resize(tour.size());
 	float t = 0.0f;
 	for (size_t i = 0; i < tour.size(); i++) {
+		if (i == 0) tour[i].travel = 0.0f;
+		else if (tour[i].seconds > 0.0f) tour[i].travel = tour[i].seconds;
+		else {
+			tour[i].travel = glm::distance(tour[i].pos, tour[i - 1].pos) / TOUR_SPEED;
+			// cand pornim din repaus sau ne oprim, mergem mai incet la inceput / la final, deci dureaza mai mult
+			if (tour[i - 1].rest || tour[i].rest) tour[i].travel *= 1.5f;
+			tour[i].travel = glm::max(tour[i].travel, 1.0f);
+		}
 		t += tour[i].travel; tourArrive[i] = t;
 		t += tour[i].hold;   tourDepart[i] = t;
-		if (tour[i].caption) std::cout << "  " << (int)tourArrive[i] << " s: " << tour[i].caption << std::endl;
 	}
 }
 
@@ -642,14 +581,13 @@ void setCameraPose(glm::vec3 pos, float newYaw, float newPitch) {
 	myCamera.rotate(pitch, yaw);
 }
 
-void startTour(float seek = 0.0f) {
+void startTour() {
 	if (tour.empty()) buildTour();
 	tourOn = true; tourTime = 0.0f; tourCaption = -1;
 	tourFired.assign(tour.size(), 0);
 	sceneAngleY = 0.0f; sceneScale = 1.0f; sceneOffset = glm::vec3(0.0f);
 	fogOn = false; snowOn = true; shadowsOn = true; flatShadingOn = false; lightMode = 0;
 	glPolygonMode(GL_FRONT_AND_BACK, GL_FILL);
-	tourTime = seek;
 	std::cout << "=== Tur pornit (" << (int)tourDepart.back() << " s). L = opresti turul ===" << std::endl;
 }
 
@@ -663,27 +601,24 @@ void stopTour() {
 	std::cout << "=== Tur oprit ===" << std::endl;
 }
 
-// Hermite pe [0,1]: m0/m1 = panta la capete (0 = pleaca/ajunge din repaus, 1 = trece mai departe)
-float tourEase(float u, float m0, float m1) {
-	float u2 = u * u, u3 = u2 * u;
-	return (u3 - 2.0f * u2 + u) * m0 + (-2.0f * u3 + 3.0f * u2) + (u3 - u2) * m1;
-}
-
 void updateTour() {
 	if (!tourOn) return;
 	tourTime += glm::min(deltaTime, 0.1f);
 	int n = (int)tour.size();
 	if (tourTime >= tourDepart[n - 1]) { stopTour(); return; }
 
-	// actiunile ale caror momente au trecut (in ordine)
+	// actiunile ale caror momente au trecut (fiecare se executa o singura data)
 	for (int i = 0; i < n && tourArrive[i] <= tourTime; i++) {
 		std::vector<TourEvent>& ev = tour[i].events;
 		while (tourFired[i] < ev.size() && tourArrive[i] + ev[tourFired[i]].at <= tourTime)
 			ev[tourFired[i]++].fn();
 	}
 
-	int i = 0; // oprire
+	// spre ce punct mergem acum (primul din care camera inca n-a plecat)
+	int i = 0;
 	while (tourDepart[i] <= tourTime) i++;
+
+	// textul din titlul ferestrei: al urmatorului punct care are text
 	int cap = i;
 	while (cap < n - 1 && tour[cap].caption == nullptr) cap++;
 	if (cap != tourCaption) {
@@ -693,23 +628,25 @@ void updateTour() {
 		std::cout << "[tur " << (int)tourTime << " s] " << tour[cap].caption << std::endl;
 	}
 
-	if (tourTime >= tourArrive[i]) {  // sta pe loc
+	// camera a ajuns si sta pe loc
+	if (tourTime >= tourArrive[i]) {
 		setCameraPose(tour[i].pos, tour[i].yaw, tour[i].pitch);
-		if (tour[i].during) tour[i].during(tourTime - tourArrive[i]);
 		return;
 	}
-	float u = (tourTime - tourDepart[i - 1]) / tour[i].travel;
-	float m0 = (tour[i - 1].hold > 0.0f || i - 1 == 0) ? 0.0f : 1.0f;
-	float m1 = (tour[i].hold > 0.0f || i == n - 1) ? 0.0f : 1.0f;
-	float e = tourEase(u, m0, m1);
-	
-	glm::vec3 p1 = tour[i - 1].pos, p2 = tour[i].pos;
-	glm::vec3 p0 = (i - 2 < 0 || tour[i - 1].hold > 0.0f) ? p1 : tour[i - 2].pos;
-	glm::vec3 p3 = (i + 1 > n - 1 || tour[i].hold > 0.0f) ? p2 : tour[i + 1].pos;
-	glm::vec3 pos = 0.5f * ((2.0f * p1) + (-p0 + p2) * e + (2.0f * p0 - 5.0f * p1 + 4.0f * p2 - p3) * e * e +
-	                        (-p0 + 3.0f * p1 - 3.0f * p2 + p3) * e * e * e);
-	float dy = fmodf(tour[i].yaw - tour[i - 1].yaw + 540.0f, 360.0f) - 180.0f;  // pe drumul cel mai scurt
-	setCameraPose(pos, tour[i - 1].yaw + dy * e, glm::mix(tour[i - 1].pitch, tour[i].pitch, e));
+
+	// camera e pe drum intre punctul i-1 si punctul i
+	const TourStop& a = tour[i - 1];
+	const TourStop& b = tour[i];
+	float u = (tourTime - tourDepart[i - 1]) / b.travel;   // 0 = abia a plecat, 1 = a ajuns
+	// pornire / oprire lina: smoothstep incepe si se termina incet, iar intre doua via-uri, viteza e constanta
+	if (a.rest && b.rest)  u = glm::smoothstep(0.0f, 1.0f, u);
+	else if (a.rest)       u = u * u;                          // porneste incet si accelereaza
+	else if (b.rest)       u = 1.0f - (1.0f - u) * (1.0f - u); // franeaza si se opreste
+
+	glm::vec3 pos = glm::mix(a.pos, b.pos, u);
+	// yaw: ne rotim pe drumul cel mai scurt (de la 170 la -170 sunt 20 de grade, nu 340)
+	float turn = fmodf(b.yaw - a.yaw + 540.0f, 360.0f) - 180.0f;
+	setCameraPose(pos, a.yaw + turn * u, glm::mix(a.pitch, b.pitch, u));
 }
 
 void keyboardCallback(GLFWwindow* window, int key, int scancode, int action, int mode) {
@@ -737,10 +674,6 @@ void keyboardCallback(GLFWwindow* window, int key, int scancode, int action, int
 	case GLFW_KEY_V: fanOn = !fanOn; break;                              // ventilatorul
 	case GLFW_KEY_B: fridgeOpen = !fridgeOpen; break;                    // usa frigiderului de bere
 	case GLFW_KEY_N: cokeOpen = !cokeOpen; break;                        // usa frigiderului Coca-Cola
-	case GLFW_KEY_4: selectDrink(0); break;                              // alegi Cola
-	case GLFW_KEY_5: selectDrink(1); break;                              //       Sprite
-	case GLFW_KEY_6: selectDrink(2); break;                              //       Fanta
-	case GLFW_KEY_G: grabOrReturnDrink(); break;                         // iei sticla / o pui la loc
 	case GLFW_KEY_T: beerButton(); break;                                // dozatorul: torni / bei berea
 	case GLFW_KEY_Y: mugButton(); break;                                 // iei halba in mana / o pui la loc
 	case GLFW_KEY_U:                                                     // sursele de lumina
@@ -750,7 +683,6 @@ void keyboardCallback(GLFWwindow* window, int key, int scancode, int action, int
 	case GLFW_KEY_L: if (tourOn) stopTour(); else startTour(); break;    // turul de prezentare
 	case GLFW_KEY_P: poolShot(); break;                                  // biliard: lovesti bila alba
 	case GLFW_KEY_R: poolRerack(); break;                                // biliard: aranjezi bilele in triunghi
-	case GLFW_KEY_O: throwDart(); break;                                 // darts: arunci o sageata
 	case GLFW_KEY_J: jukeboxOn = !jukeboxOn; break;                      // pornesti / opresti tonomatul
 	case GLFW_KEY_K: stoveOn = !stoveOn; break;                          // bucataria: aragazul pornit / oprit
 	case GLFW_KEY_M:
@@ -823,7 +755,7 @@ bool initOpenGLWindow() {
 
 	glfwWindowHint(GLFW_SCALE_TO_MONITOR, GLFW_TRUE);
 	glfwWindowHint(GLFW_SRGB_CAPABLE, GLFW_TRUE);
-	glfwWindowHint(GLFW_SAMPLES, 4); //antialiasing
+	glfwWindowHint(GLFW_SAMPLES, 4);
 
 	glWindow = glfwCreateWindow(glWindowWidth, glWindowHeight, "Bar - Proiect PG", NULL, NULL);
 	if (!glWindow) {
@@ -947,9 +879,9 @@ void initObjects() {
 	storage.LoadModel("objects/storage/storage.obj", "objects/storage/");
 	storageDoor.LoadModel("objects/storage/storage_door.obj", "objects/storage/");
 	bulbCord.LoadModel("objects/storage/storage_bulb.obj", "objects/storage/");
-	bulbGlow.LoadModel("objects/storage/storage_bulb_glow.obj", "objects/storage/");
 	mouseBody.LoadModel("objects/storage/mouse_body.obj", "objects/storage/");
 	mouseTail.LoadModel("objects/storage/mouse_tail.obj", "objects/storage/");
+	bulbGlow.LoadModel("objects/storage/storage_bulb_glow.obj", "objects/storage/");
 
 	roofModel.LoadModel("objects/town/roof.obj", "objects/town/");
 	roofLightsA.LoadModel("objects/town/roof_lights_a.obj", "objects/town/");
@@ -967,7 +899,6 @@ void initObjects() {
 	for (int i = 0; i < 16; i++)
 		ballModels[i].LoadModel("objects/pool/ball_" + std::to_string(i) + ".obj", "objects/pool/");
 	cueModel.LoadModel("objects/pool/cue.obj", "objects/pool/");
-	dartModel.LoadModel("objects/pool/dart.obj", "objects/pool/");
 	poolRerack();
 
 	wcModel.LoadModel("objects/wc/wc.obj", "objects/wc/");
@@ -1068,7 +999,6 @@ void initUniforms() {
 	specularStrengthLoc = glGetUniformLocation(myCustomShader.shaderProgram, "specularStrength");
 	glUniform1f(specularStrengthLoc, 0.3f);
 	emissiveLoc = glGetUniformLocation(myCustomShader.shaderProgram, "emissive");
-	clipPlaneLoc = glGetUniformLocation(myCustomShader.shaderProgram, "clipPlaneEye");
 	glUniform1f(emissiveLoc, 0.0f);
 
 	alphaLoc = glGetUniformLocation(myCustomShader.shaderProgram, "alpha");
@@ -1235,7 +1165,7 @@ void updateTree() {
 	pointLights[treeLightIndex].color = treeLightBase * flicker * (0.8f + 0.2f * fabsf(treeA - treeB));
 }
 
-// Frigiderul Coca-Cola: usa + sticla care zboara in mana / inapoi
+// Frigiderul Coca-Cola: usa se deschide lin, iar lumina din el creste
 void updateCokeFridge(const glm::mat4& sceneMatrix) {
 	float target = cokeOpen ? COKE_OPEN_ANGLE : 0.0f;
 	cokeDoorAngle += (target - cokeDoorAngle) * glm::min(1.0f, 4.0f * deltaTime);
@@ -1244,19 +1174,6 @@ void updateCokeFridge(const glm::mat4& sceneMatrix) {
 
 	// camera, adusa in coordonatele barului
 	camScenePos = glm::vec3(glm::inverse(sceneMatrix) * glm::vec4(myCamera.getPosition(), 1.0f));
-
-	if (heldSlot < 0) return;
-	if (returning) {
-		grabT -= deltaTime / GRAB_TIME;
-		if (grabT <= 0.0f) { 
-			drinkSlots[heldSlot].taken = false;
-			heldSlot = -1;
-			returning = false;
-			grabT = 0.0f;
-		}
-	} else {
-		grabT = glm::min(1.0f, grabT + deltaTime / GRAB_TIME);
-	}
 }
 
 // Usa frigiderului: unghiul se apropie de tinta, cand e deschisa, iese mai multa lumina
@@ -1473,43 +1390,12 @@ void drawCokeFridge(const glm::mat4& sceneMatrix) {
 	drawObject(cokeFridgeGlow, sceneMatrix, myCustomShader);
 	glUniform1f(emissiveLoc, 0.0f);
 
-	int next = (cokeOpen && heldSlot < 0) ? nextSlotOfType(selectedDrink) : -1;
+	// sticlele: acelasi model de sticla, desenat la fiecare loc din coke_slots.txt
 	glUniform1f(specularStrengthLoc, 0.6f);
-	for (int i = 0; i < (int)drinkSlots.size(); i++) {
-		if (drinkSlots[i].taken) continue;
-		if (i == next)
-			glUniform1f(emissiveLoc, 0.25f + 0.2f * sin((float)glfwGetTime() * 6.0f));
-		drawObject(drinkModels[drinkSlots[i].type], glm::translate(sceneMatrix, drinkSlots[i].pos), myCustomShader);
-		if (i == next)
-			glUniform1f(emissiveLoc, 0.0f);
-	}
+	for (const DrinkSlot& slot : drinkSlots)
+		drawObject(drinkModels[slot.type], glm::translate(sceneMatrix, slot.pos), myCustomShader);
 	glUniform1f(specularStrengthLoc, 0.3f);
 }
-
-void drawHeldDrink(const glm::mat4& sceneMatrix) {
-	if (heldSlot < 0) return;
-	const DrinkSlot& slot = drinkSlots[heldSlot];
-	float s = glm::smoothstep(0.0f, 1.0f, grabT);
-
-	glm::mat4 slotEye = view * glm::translate(sceneMatrix, slot.pos);
-	glm::vec3 p = glm::mix(glm::vec3(slotEye[3]), HAND_POS, s);
-
-	glm::quat q0 = glm::quat_cast(glm::mat3(slotEye) / sceneScale);
-	glm::quat q1 = glm::angleAxis(glm::radians(-12.0f), glm::vec3(0.0f, 0.0f, 1.0f)) *
-	               glm::angleAxis(glm::radians(8.0f), glm::vec3(1.0f, 0.0f, 0.0f));
-	glm::quat q = glm::slerp(q0, q1, s);
-	float scale = glm::mix(sceneScale, 1.0f, s);
-
-	glm::mat4 eyeModel = glm::translate(glm::mat4(1.0f), p) * glm::mat4_cast(q) *
-	                     glm::scale(glm::mat4(1.0f), glm::vec3(scale));
-
-	// cand e in mana, o desenam peste tot
-	if (grabT >= 1.0f) glClear(GL_DEPTH_BUFFER_BIT);
-	glUniform1f(specularStrengthLoc, 0.6f);
-	drawObject(drinkModels[slot.type], glm::inverse(view) * eyeModel, myCustomShader);
-	glUniform1f(specularStrengthLoc, 0.3f);
-}
-
 
 void drawHeldMug(const glm::mat4& sceneMatrix) {
 	if (!mugHeld) return;
@@ -1708,34 +1594,9 @@ void drawParticles(const glm::mat4& sceneMatrix) {
 // Becul e un PENDUL: unghiul variaza cu sinus in timp. Lumina se muta odata cu el
 void updateStorage() {
 	float t = (float)glfwGetTime();
-	float dt = glm::min(deltaTime, 0.05f);
 	bulbSwing = 7.0f * sinf(t * 1.6f);
 	glm::mat4 r = glm::rotate(glm::mat4(1.0f), glm::radians(bulbSwing), glm::vec3(1.0f, 0.0f, 0.0f));
 	pointLights[bulbLightIndex].position = BULB_PIVOT + glm::vec3(r * glm::vec4(0.0f, -BULB_CORD, 0.0f, 0.0f));
-
-	// soricelul
-	if (mouseWait > 0.0f) {          
-		mouseWait -= dt;
-		mouseMoving = false;
-	} else {
-		const MouseStop& target = mousePath[mouseNext];
-		glm::vec2 d = target.p - mousePos;
-		float dist = glm::length(d);
-		float step = target.speed * dt;
-		mouseHidden = false;
-		mouseMoving = true;
-		if (step >= dist) {              
-			mousePos = target.p;
-			mouseWait = target.wait;
-			mouseNext = (mouseNext + 1) % MOUSE_STOPS;
-			mouseHidden = (mouseNext == 1);     
-		} else {
-			mousePos += d / dist * step;       
-			float targetYaw = glm::degrees(atan2f(-d.y, d.x));
-			float diff = fmodf(targetYaw - mouseYaw + 540.0f, 360.0f) - 180.0f;
-			mouseYaw += diff * glm::min(1.0f, 12.0f * dt);
-		}
-	}
 }
 
 void drawStorage(const glm::mat4& sceneMatrix) {
@@ -1748,32 +1609,10 @@ void drawStorage(const glm::mat4& sceneMatrix) {
 	drawObject(bulbGlow, bulb, myCustomShader);
 	glUniform1f(emissiveLoc, 0.0f);
 
-	if (mouseHidden) return;
-	if (shadowPass && mousePos.x > MOUSE_WALL_X - 0.2f) return;
-	float t = (float)glfwGetTime();
-	glm::mat4 body = glm::translate(sceneMatrix, glm::vec3(mousePos.x, 0.0f, mousePos.y));
-	body = glm::rotate(body, glm::radians(mouseYaw), glm::vec3(0.0f, 1.0f, 0.0f));
-	float wag;
-	if (mouseMoving) {
-		body = glm::translate(body, glm::vec3(0.0f, 0.006f * fabsf(sinf(t * 28.0f)), 0.0f));
-		wag = 25.0f * sinf(t * 20.0f);
-	} else {
-		body = glm::rotate(body, glm::radians(5.0f * sinf(t * 14.0f)), glm::vec3(0.0f, 0.0f, 1.0f));
-		wag = 15.0f * sinf(t * 3.0f);
-	}
-	
-	if (!shadowPass) {
-		glm::vec4 planeScene(-1.0f, 0.0f, 0.0f, MOUSE_WALL_X);
-		glm::vec4 planeEye = glm::inverseTranspose(view * sceneMatrix) * planeScene;
-		glUniform4fv(clipPlaneLoc, 1, glm::value_ptr(planeEye));
-		glEnable(GL_CLIP_DISTANCE0);
-	}
-	drawObject(mouseBody, body, myCustomShader);
-	
-	glm::mat4 tail = glm::translate(body, MOUSE_TAIL_BASE);
-	tail = glm::rotate(tail, glm::radians(wag), glm::vec3(0.0f, 1.0f, 0.0f));
-	drawObject(mouseTail, tail, myCustomShader);
-	glDisable(GL_CLIP_DISTANCE0);
+	glm::mat4 mouse = placeInBar(sceneMatrix, MOUSE_POS, MOUSE_ANGLE);
+	drawObject(mouseBody, mouse, myCustomShader);
+	drawObject(mouseTail, glm::translate(mouse, MOUSE_TAIL_BASE), myCustomShader);
+
 }
 
 
@@ -1788,7 +1627,7 @@ void updateExterior() {
 	pointLights[barSignLightIndex].color = barSignLightBase * 0.6f * hum;
 	openChase = fmodf(t * 3.0f, 2.0f) < 1.0f ? 1.0f : 0.0f;  
 
-	// fumul din cos: particule mai mari, care traiesc mai mult si sunt impinse de vant
+	// fumul din cos: particule mai mari
 	chimneyTimer += dt * 5.0f;
 	while (chimneyTimer > 1.0f) {
 		chimneyTimer -= 1.0f;
@@ -1883,8 +1722,8 @@ const glm::vec2 POCKETS[6] = {
 
 void poolRerack() {
 	const int order[15] = { 1, 9, 2, 10, 8, 3, 11, 4, 12, 5, 6, 13, 14, 7, 15 };
-	const float d = 2.0f * BALL_R * 1.002f;            
-	const float apexY = -HALF_L / 2.0f;            
+	const float d = 2.0f * BALL_R * 1.002f; // distanta dintre 2 bile          
+	const float apexY = -HALF_L / 2.0f; // vf triunghiului          
 	int k = 0;
 	for (int row = 0; row < 5; row++)
 		for (int i = 0; i <= row; i++) {
@@ -1892,7 +1731,7 @@ void poolRerack() {
 			b.p = glm::vec2((i - row / 2.0f) * d, apexY - row * d * 0.8660254f); 
 			b.p += glm::vec2((rand() % 100 - 50) * 1e-6f, 0.0f);            
 		}
-	balls[0].p = glm::vec2(0.0f, HALF_L / 2.0f); 
+	balls[0].p = glm::vec2(0.0f, HALF_L / 2.0f); // bila alba
 	for (Ball& b : balls) {
 		b.v = glm::vec2(0.0f);
 		b.q = glm::angleAxis(glm::radians((float)(rand() % 360)), glm::vec3(0.0f, 1.0f, 0.0f));
@@ -1975,7 +1814,7 @@ void updatePool() {
 			}
 			if (b.pocketed) continue;
 
-			// mantele (nu si in dreptul buzunarelor, acolo bila trece spre gaura)
+			// mantele
 			bool nearCorner = fabsf(b.p.y) > HALF_L - 0.09f;
 			bool nearMiddle = fabsf(b.p.y) < 0.07f;
 			if (!nearCorner && !nearMiddle) {
@@ -2011,7 +1850,7 @@ void updatePool() {
 				float approach = glm::dot(balls[i].v - balls[j].v, n);
 				if (approach <= 0.0f) continue;            // deja se departeaza
 				float impulse = approach * (1.0f + E_BALL) * 0.5f;
-				balls[i].v -= impulse * n;
+				balls[i].v -= impulse * n; // ce pierde una castiga cealalta
 				balls[j].v += impulse * n;
 			}
 		}
@@ -2060,39 +1899,6 @@ void drawPool(const glm::mat4& sceneMatrix) {
 		glUniform1f(specularStrengthLoc, 0.4f);
 		drawObject(cueModel, model, myCustomShader);
 	}
-
-	// sagetile aruncate
-	glUniform1f(specularStrengthLoc, 0.7f);
-	for (const Dart& d : thrownDarts) {
-		float s = glm::min(1.0f, d.t / DART_FLIGHT);
-		const float H = 0.18f;                                           // cat de sus urca parabola
-		glm::vec3 pos = glm::mix(d.from, d.to, s) + glm::vec3(0.0f, 4.0f * H * s * (1.0f - s), 0.0f);
-		glm::vec3 dir = (d.to - d.from) + glm::vec3(0.0f, 4.0f * H * (1.0f - 2.0f * s), 0.0f); 
-		float yaw = atan2f(-dir.z, dir.x);
-		float pitch = atan2f(dir.y, glm::length(glm::vec2(dir.x, dir.z)));
-		glm::mat4 model = glm::translate(sceneMatrix, pos);
-		model = glm::rotate(model, yaw, glm::vec3(0.0f, 1.0f, 0.0f));
-		model = glm::rotate(model, pitch, glm::vec3(0.0f, 0.0f, 1.0f));
-		model = glm::rotate(model, s * glm::radians(540.0f), glm::vec3(1.0f, 0.0f, 0.0f));   // se roteste in zbor
-		drawObject(dartModel, model, myCustomShader);
-	}
-	glUniform1f(specularStrengthLoc, 0.3f);
-}
-
-
-void throwDart() {
-	for (const Dart& d : thrownDarts)
-		if (d.t < DART_FLIGHT) return;               
-	if (thrownDarts.size() >= 3) thrownDarts.clear();
-	float r = 0.30f * sqrtf((rand() % 1000) / 1000.0f) * ((rand() % 1000) / 1000.0f);
-	float a = (rand() % 1000) / 1000.0f * 6.2831853f;
-	glm::vec3 to = BOARD_FACE + glm::vec3(0.012f, r * sinf(a), r * cosf(a));  
-	thrownDarts.push_back({ DART_HAND, to, 0.0f });
-}
-
-void updateDarts() {
-	for (Dart& d : thrownDarts)
-		d.t = glm::min(d.t + deltaTime, DART_FLIGHT);
 }
 
 
@@ -2227,7 +2033,6 @@ void renderScene() {
 	updateExterior();
 	updateSanta();
 	updatePool();
-	updateDarts();
 	updateCokeFridge(sceneMatrix);
 	updateBeerTap();
 
@@ -2290,7 +2095,6 @@ void renderScene() {
 	drawTransparent(sceneMatrix);
 	drawParticles(sceneMatrix);
 	drawHeldMug(sceneMatrix);
-	drawHeldDrink(sceneMatrix);
 }
 
 void cleanup() {
